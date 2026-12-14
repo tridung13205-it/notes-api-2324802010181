@@ -1,21 +1,19 @@
 const app = require('../src/app');
+const mongoose = require('mongoose');
 const { connectDB } = require('../src/db');
 
 let ready;
 
 module.exports = async function handler(req, res) {
-  ready ??= connectDB(process.env.MONGODB_URI, { maxPoolSize: 10 }).catch((error) => {
+  if (ready && ![1, 2].includes(mongoose.connection.readyState)) {
     ready = undefined;
-    throw error;
-  });
-
-  try {
-    await ready;
-  } catch (error) {
-    console.error('MongoDB connection failed:', error.name);
-    res.status(503).json({ error: 'Cơ sở dữ liệu tạm thời không khả dụng' });
-    return;
   }
 
+  ready ??= connectDB(process.env.MONGODB_URI, 1, { maxPoolSize: 10 }).catch((error) => {
+    ready = undefined;
+    console.error('Không kết nối được cơ sở dữ liệu:', error.name);
+  });
+
+  await ready;
   return app(req, res);
 };
